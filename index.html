@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการข้อมูลส่วนบุคคล</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background-color: #f5f7fb;
+            color: #333;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        h2 { color: #1e293b; }
+        
+        /* ฟอร์มกรอกข้อมูล */
+        .form-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        input {
+            padding: 10px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            flex: 1;
+            min-width: 150px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+        
+        /* ปุ่มต่างๆ */
+        button {
+            padding: 10px 20px;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        .btn-add { background-color: #2563eb; }
+        .btn-add:hover { background-color: #1d4ed8; }
+        .btn-edit { background-color: #eab308; color: #1e293b; padding: 6px 12px; font-size: 12px; margin-right: 5px; }
+        .btn-edit:hover { background-color: #ca8a04; }
+        .btn-delete { background-color: #ef4444; padding: 6px 12px; font-size: 12px; }
+        .btn-delete:hover { background-color: #dc2626; }
+        .btn-cancel { background-color: #64748b; }
+        .btn-cancel:hover { background-color: #475569; }
+
+        /* ตาราง */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        th, td {
+            padding: 14px 16px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th { background-color: #f8fafc; color: #475569; font-weight: 600; }
+        tr:hover { background-color: #f1f5f9; }
+        .actions { white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>👥 ระบบจัดการข้อมูลส่วนบุคคล</h2>
+
+    <div class="form-container">
+        <input type="text" id="inputName" placeholder="ชื่อ-นามสกุล">
+        <input type="text" id="inputPhone" placeholder="เบอร์โทรศัพท์">
+        <input type="email" id="inputEmail" placeholder="อีเมล">
+        <button id="btnSubmit" class="btn-add" onclick="saveData()">เพิ่มข้อมูล</button>
+        <button id="btnCancel" class="btn-cancel" onclick="clearForm()" style="display: none;">ยกเลิก</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ชื่อ-นามสกุล</th>
+                <th>เบอร์โทรศัพท์</th>
+                <th>อีเมล</th>
+                <th style="width: 150px;">จัดการข้อมูล</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    // ดึงข้อมูลจาก LocalStorage (ถ้าไม่มีให้เป็นอาเรย์ว่าง)
+    let personalData = JSON.parse(localStorage.getItem('personalDataList')) || [];
+    let editIndex = -1; // -1 หมายถึงไม่ได้อยู่ในโหมดแก้ไข
+
+    // ฟังก์ชันวาดตาราง
+    function renderTable() {
+        const tableBody = document.getElementById('tableBody');
+        tableBody.innerHTML = '';
+
+        if (personalData.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#94a3b8;">ยังไม่มีข้อมูลในระบบ</td></tr>`;
+            return;
+        }
+
+        personalData.forEach((item, index) => {
+            const row = `<tr>
+                <td>${item.name}</td>
+                <td>${item.phone}</td>
+                <td>${item.email}</td>
+                <td class="actions">
+                    <button class="btn-edit" onclick="startEdit(${index})">แก้ไข</button>
+                    <button class="btn-delete" onclick="deleteData(${index})">ลบ</button>
+                </td>
+            </tr>`;
+            tableBody.innerHTML += row;
+        });
+    }
+
+    // ฟังก์ชัน บันทึกข้อมูล (ทั้งเพิ่มใหม่ และ อัปเดตของเก่า)
+    function saveData() {
+        const name = document.getElementById('inputName').value.trim();
+        const phone = document.getElementById('inputPhone').value.trim();
+        const email = document.getElementById('inputEmail').value.trim();
+
+        if (!name || !phone || !email) {
+            alert('กรุณากรอกข้อมูลส่วนตัวให้ครบทุกช่องก่อนครับ');
+            return;
+        }
+
+        if (editIndex === -1) {
+            // โหมดเพิ่มข้อมูลใหม่
+            personalData.push({ name, phone, email });
+        } else {
+            // โหมดแก้ไขข้อมูลเดิม
+            personalData[editIndex] = { name, phone, email };
+            editIndex = -1; // รีเซ็ตกลับโหมดปกติ
+        }
+
+        // เซฟลงเครื่องคอมพิวเตอร์ของคุณ
+        localStorage.setItem('personalDataList', JSON.stringify(personalData));
+        
+        clearForm();
+        renderTable();
+    }
+
+    // ฟังก์ชันเริ่มโหมดแก้ไข (ดึงข้อมูลเข้าฟอร์ม)
+    function startEdit(index) {
+        editIndex = index;
+        const item = personalData[index];
+
+        // เอาข้อมูลไปใส่ในกล่อง Input
+        document.getElementById('inputName').value = item.name;
+        document.getElementById('inputPhone').value = item.phone;
+        document.getElementById('inputEmail').value = item.email;
+
+        // เปลี่ยนสถานะปุ่ม
+        document.getElementById('btnSubmit').innerText = 'บันทึกการแก้ไข';
+        document.getElementById('btnSubmit').style.backgroundColor = '#eab308';
+        document.getElementById('btnSubmit').style.color = '#1e293b';
+        document.getElementById('btnCancel').style.display = 'inline-block';
+    }
+
+    // ฟังก์ชันลบข้อมูล
+    function deleteData(index) {
+        if (confirm(`คุณแน่ใจใช่ไหมที่จะลบข้อมูลของ "${personalData[index].name}"?`)) {
+            personalData.splice(index, 1);
+            localStorage.setItem('personalDataList', JSON.stringify(personalData));
+            
+            // ถ้ากำลังแก้ไขตัวที่ถูกลบ ให้ล้างฟอร์มด้วย
+            if(editIndex === index) clearForm();
+            
+            renderTable();
+        }
+    }
+
+    // ฟังก์ชันล้างค่าในฟอร์ม
+    function clearForm() {
+        document.getElementById('inputName').value = '';
+        document.getElementById('inputPhone').value = '';
+        document.getElementById('inputEmail').value = '';
+        
+        // รีเซ็ตปุ่มกลับเป็นปกติ
+        editIndex = -1;
+        document.getElementById('btnSubmit').innerText = 'เพิ่มข้อมูล';
+        document.getElementById('btnSubmit').style.backgroundColor = '#2563eb';
+        document.getElementById('btnSubmit').style.color = 'white';
+        document.getElementById('btnCancel').style.display = 'none';
+    }
+
+    // สั่งให้แสดงตารางตอนเปิดหน้าเว็บครั้งแรก
+    renderTable();
+</script>
+
+</body>
+</html>
